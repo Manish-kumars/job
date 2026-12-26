@@ -80,6 +80,16 @@ export async function apiRequest(path, options = {}, retry = true) {
     const error = new Error(data?.message || `Request failed (${res.status})`)
     error.status = res.status
     error.data = data
+    if (res.status === 429) {
+      const headerRetry = Number(res.headers.get('retry-after'))
+      const bodyRetry = Number(data?.retryAfterSeconds)
+      error.retryAfterSeconds =
+        Number.isFinite(bodyRetry) && bodyRetry > 0
+          ? bodyRetry
+          : Number.isFinite(headerRetry) && headerRetry > 0
+            ? headerRetry
+            : 6 * 60
+    }
     throw error
   }
 

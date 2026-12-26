@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { KeyRound, Mail } from 'lucide-react'
 import { authAPI } from '../api/services'
@@ -11,6 +11,21 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [waitSeconds, setWaitSeconds] = useState(0)
+
+  useEffect(() => {
+    if (waitSeconds <= 0) return
+    const timer = setInterval(() => {
+      setWaitSeconds((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [waitSeconds])
+
+  const formatWait = (s) => {
+    const m = Math.floor(s / 60)
+    const sec = s % 60
+    return m > 0 ? `${m}m ${String(sec).padStart(2, '0')}s` : `${sec}s`
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -21,6 +36,9 @@ export default function ForgotPasswordPage() {
       toast.success('If that email exists, a reset OTP has been sent.')
       navigate(`/reset-password?email=${encodeURIComponent(email.trim())}`)
     } catch (err) {
+      if (err.status === 429 && err.retryAfterSeconds) {
+        setWaitSeconds(err.retryAfterSeconds)
+      }
       setError(err.message || 'Request failed')
     } finally {
       setLoading(false)
@@ -40,9 +58,14 @@ export default function ForgotPasswordPage() {
           </p>
         </div>
 
-        {error && (
+        {(error || waitSeconds > 0) && (
           <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
+            {waitSeconds > 0 && (
+              <p className="mt-1 font-semibold">
+                Please wait {formatWait(waitSeconds)} before trying again.
+              </p>
+            )}
           </div>
         )}
 
@@ -64,8 +87,12 @@ export default function ForgotPasswordPage() {
             </div>
           </div>
 
-          <button type="submit" disabled={loading} className="btn-primary w-full py-3">
-            {loading ? 'Sending OTP...' : 'Send reset OTP'}
+          <button type="submit" disabled={loading || waitSeconds > 0} className="btn-primary w-full py-3">
+            {waitSeconds > 0
+              ? `Try again in ${formatWait(waitSeconds)}`
+              : loading
+                ? 'Sending OTP...'
+                : 'Send reset OTP'}
           </button>
         </form>
 
