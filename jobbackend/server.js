@@ -48,6 +48,7 @@ const PORT = process.env.PORT || 5000;
 
 Promise.all([connectDB(), connectRedis()])
     .then(() => {
+        require('./workers/emailWorker');
         app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
         });
