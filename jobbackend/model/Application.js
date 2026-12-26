@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const applicationSchema = new mongoose.Schema({
-    Job: {
+    job: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Job',
         required: true
@@ -10,12 +10,12 @@ const applicationSchema = new mongoose.Schema({
         ref: 'User',
         required: true
     },
-    resumeurl: String,
-    coverletter: String,
+    resumeUrl: String,
+    coverLetter: String,
     status: {
         type: String,
-        enum: ['applied', 'rejected', 'reviewing', 'shortlisted', 'hired'],
-        default: 'applied'
+        enum: ['Applied', 'Reviewing', 'Shortlisted', 'Rejected', 'Hired'],
+        default: 'Applied'
     }
 }, { timestamps: true });
 applicationSchema.index(
@@ -23,6 +23,6 @@ applicationSchema.index(
     { unique: true }
 );
 applicationSchema.index({ seeker: 1, createdAt: -1 });
-applicationSchema.index({ Job: 1, createdAt: -1 });
+applicationSchema.index({ job: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Application', applicationSchema);

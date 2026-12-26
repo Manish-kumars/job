@@ -1,6 +1,6 @@
-const SavedJob = require('../models/SavedJob');
+const SavedJob = require('../model/SavedJob');
 
-const Job = require('../models/Job');
+const Job = require('../model/Job');
 
 
 // SAVE JOB

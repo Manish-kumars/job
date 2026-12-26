@@ -1,6 +1,6 @@
-const Application = require('../models/Application');
+const Application = require('../model/Application');
 
-const Job = require('../models/Job');
+const Job = require('../model/Job');
 
 
 // APPLY FOR JOB

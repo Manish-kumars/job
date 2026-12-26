@@ -1,8 +1,8 @@
 const {Worker}=require('bullmq');
-const connnection=require('../config/bullmqConnnection');
+const connection = require('../config/bullmqConnnection');
 const sendemail=require('../utils/sendemail');
 
-const emailworker=new Worker(
+const emailWorker = new Worker(
     'email-queue',async(job)=>{
         const{to,subject,html}=job.data;
         await sendemail({to,subject,html});

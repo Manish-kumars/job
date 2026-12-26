@@ -1,5 +1,3 @@
-import { compare } from 'bcryptjs';
-
 const mongoose = require('mongoose');
 const jobSchema = new mongoose.Schema({
 
@@ -7,7 +5,7 @@ const jobSchema = new mongoose.Schema({
         type: String,
         required: true
     },
-    companyname: {
+    companyName: {
         type: String,
         required: true
     },
@@ -38,7 +36,7 @@ const jobSchema = new mongoose.Schema({
         enum: ['open', 'closed'],
         default: 'open'
     },
-    recuriter: {
+    recruiter: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
         required: true
@@ -46,12 +44,12 @@ const jobSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 jobSchema.index(
-    { title: 'text', skills: 'text', companyname: 'text' },
-    { weights: { title: 10, skills: 5, companyname: 3 }, name: 'job_search_text' }
+    { title: 'text', skills: 'text', companyName: 'text' },
+    { weights: { title: 10, skills: 5, companyName: 3 }, name: 'job_search_text' }
 );
 jobSchema.index({ status: 1, createdAt: -1 });
 jobSchema.index({ status: 1, jobType: 1, workplace: 1, createdAt: -1 });
-jobSchema.index({ recuriter: 1, createdAt: -1 });
+jobSchema.index({ recruiter: 1, createdAt: -1 });
 jobSchema.index({ status: 1, location: 1 });
 
 module.exports = mongoose.model('Job', jobSchema);

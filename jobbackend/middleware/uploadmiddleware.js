@@ -4,9 +4,9 @@ const upload = multer({
 
     storage: storage,
     limits: {
-        filesize: 5 * 1024 * 1024,
+        fileSize: 5 * 1024 * 1024,
     },
-    filefilter:(req,file,cb)=>{
+    fileFilter:(req,file,cb)=>{
         const imageTypes = [
             'image/jpeg',
             'image/png',
@@ -23,7 +23,7 @@ const upload = multer({
         const isProfilephoto= req.path==='/profile-photo';
         const allowedtypes= isProfilephoto?imageTypes:resumeTypes;
         if(allowedtypes.includes(file.mimetype)){
-            cb((null,true));
+            cb(null, true);
         }else{
             cb(new Error('Invalid file type'));
         }

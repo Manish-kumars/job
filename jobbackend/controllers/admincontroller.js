@@ -1,8 +1,8 @@
-const User = require('../models/User');
+const User = require('../model/User');
 
-const Job = require('../models/Job');
+const Job = require('../model/Job');
 
-const Application = require('../models/Application');
+const Application = require('../model/Application');
 
 
 // DASHBOARD STATISTICS

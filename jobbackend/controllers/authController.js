@@ -1,5 +1,3 @@
-import { tryCatch } from 'bullmq';
-
 const User = require('../model/User');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
@@ -15,23 +13,17 @@ const generateaccesstoken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '15m' });
 }
 const generateRefreshtoken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    return jwt.sign({ id }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET, { expiresIn: '7d' });
 }
-const isProd = process.env.NODE_ENV == 'production';
-const cookieOptions = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000
-};
+const isProd = process.env.NODE_ENV === 'production';
 const setAuthCookies = (res, accessToken, refreshToken) => {
-    res.cookie('accesstoken', accessToken, {
+    res.cookie('accessToken', accessToken, {
         httpOnly: true,
-        secure=isProd,
+        secure: isProd,
         sameSite: isProd ? 'none' : 'lax',
         maxAge: 15 * 60 * 1000
     });
-    res.cookie('refreshtoken', refreshToken, {
+    res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
         secure: isProd,
         sameSite: isProd ? 'none' : 'lax',
@@ -41,25 +33,17 @@ const setAuthCookies = (res, accessToken, refreshToken) => {
 };
 
 const clearAuthCookies = (res) => {
-    res.clearCookie('accesstoken', accessToken, {
+    res.clearCookie('accessToken', {
         httpOnly: true,
         secure: isProd,
         sameSite: isProd ? 'none' : 'lax',
-    })
-    res.clearAuthCookies('refreshToken', refreshToken, {
+    });
+    res.clearCookie('refreshToken', {
         httpOnly: true,
         secure: isProd,
         sameSite: isProd ? 'none' : 'lax',
         path: '/api/auth'
-    })
-}
-
-const generatetoken = (id) => {
-    return jwt.sign(
-        { id },
-        process.env.JWT_SECRET,
-        { expiresIn: '7d' }
-    );
+    });
 };
 
 // POST /api/auth/register
@@ -79,7 +63,7 @@ const register = async (req, res) => {
             });
         }
 
-        if (role && !['seeker', 'recuriter'].includes(role)) {
+        if (role && !['seeker', 'recruiter'].includes(role)) {
             return res.status(400).json({
                 message: 'Role does not exist'
             });
@@ -184,9 +168,6 @@ const verifyregsiterotp = async (req, res) => {
         await user.save();
         setAuthCookies(res, accessToken, refreshToken);
 
-        const token = generatetoken(user._id);
-        res.cookie('token', token, cookieOptions);
-
         return res.status(200).json({
             message: 'Email verified successfully',
             user: {
@@ -289,8 +270,9 @@ const login = async (req, res) => {
         }
         const accessToken = generateaccesstoken(user._id);
         const refreshtoken = generateRefreshtoken(user._id);
+        user.refreshToken = hashtoken(refreshtoken);
+        await user.save();
 
-        const token = generatetoken(user._id);
         setAuthCookies(res, accessToken, refreshtoken);
 
         return res.status(200).json({
@@ -309,18 +291,18 @@ const login = async (req, res) => {
     }
 };
 
-const refreshacesstoken = async (req, res) => {
+const refreshAccessToken = async (req, res) => {
     try {
-        const token = req.cookie.refreshToken;
+        const token = req.cookies.refreshToken;
         if (!token) {
-            return res.status(400).json({
+            return res.status(401).json({
                 message: 'no refresh token'
             });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_REFRESH_TOKEN);
+        const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET);
         const user = await User.findById(decoded.id).select('+refreshToken');
-        if (!user || !user.refreshToken || user.refreshToken !== hashToken(token)) {
+        if (!user || !user.refreshToken || user.refreshToken !== hashtoken(token)) {
             clearAuthCookies(res);
             return res.status(401).json({
                 message: 'Invalid refresh token'
@@ -350,7 +332,7 @@ const refreshacesstoken = async (req, res) => {
 
 
 
-const logout = (req, res) => {
+const logout = async (req, res) => {
     try {
         const token = req.cookies.refreshToken;
         if (token) {
@@ -475,6 +457,7 @@ module.exports = {
     verifyregsiterotp,
     resendOTP,
     login,
+    refreshAccessToken,
     logout,
     forgotpassword,
     resetPassword

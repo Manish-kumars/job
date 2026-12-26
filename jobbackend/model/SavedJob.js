@@ -1,5 +1,5 @@
 const mongoose=require('mongoose');
-const savedJobSchema= new mongoose.model({
+const savedJobSchema = new mongoose.Schema({
 
 user:{
     type:mongoose.Schema.Types.ObjectId,

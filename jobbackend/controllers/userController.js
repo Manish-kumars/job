@@ -44,14 +44,14 @@ const uploadprofilepic = async (req, res) => {
         const result = await cloudinarytoupload(req.file.buffer, 'job-portal/profile-photos', 'image');
         if (req.user.profilePhoto?.publicId) {
             await cloudinary.uploader.destroy(
-                requestAnimationFrame.user.profilePhoto.publicId,
+                req.user.profilePhoto.publicId,
                 { resource_type: 'image' }
             );
         };
 
         req.user.profilePhoto = {
             url: result.secure_url,
-            publicId: result.publicId
+            publicId: result.public_id
         }
 
         await req.user.save();
@@ -79,7 +79,7 @@ const uploadResume = async (req, res) => {
 
         }
 
-        const result = await uploadToCloudinary(
+        const result = await cloudinarytoupload(
 
             req.file.buffer,
 
@@ -129,7 +129,7 @@ const uploadResume = async (req, res) => {
 
 
 module.exports = {
-    updateProfile,
-    uploadProfilePhoto,
+    updateProfile: updateprofile,
+    uploadProfilePhoto: uploadprofilepic,
     uploadResume
 };

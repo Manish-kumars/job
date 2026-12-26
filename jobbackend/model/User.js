@@ -17,7 +17,7 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['seeker', 'recuriter', 'admin'],
+        enum: ['seeker', 'recruiter', 'admin'],
         default: 'seeker'
     },
     isVerified: {
@@ -39,10 +39,10 @@ const userSchema = new mongoose.Schema({
     },
     phone: String,
     location: String,
-    heading: String,
+    headline: String,
     skills: [String],
     experience: String,
-    profilephoto: {
+    profilePhoto: {
         url: String,
         publicId: String
     },
@@ -54,8 +54,8 @@ const userSchema = new mongoose.Schema({
     type: String,
     select: false
 },
-    companyname: String,
-    companywebsite: String,
+    companyName: String,
+    companyWebsite: String,
     companyDescription: String
 }, { timestamps: true });
 module.exports = mongoose.model('User', userSchema);

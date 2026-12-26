@@ -2,9 +2,9 @@ const express = require('express');
 
 const router = express.Router();
 
-const protect = require('../middleware/authMiddleware');
+const protect = require('../middleware/authmiddleware');
 
-const upload = require('../middleware/uploadMiddleware');
+const upload = require('../middleware/uploadmiddleware');
 
 const {
     updateProfile,

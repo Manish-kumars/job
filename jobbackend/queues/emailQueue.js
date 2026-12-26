@@ -1,5 +1,5 @@
 const { Queue } = require('bullmq');
-const connection = require('../config/bullmqConnection');
+const connection = require('../config/bullmqConnnection');
 
 const emailQueue = new Queue('email-queue', {
     connection,
