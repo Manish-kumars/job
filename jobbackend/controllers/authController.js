@@ -3,8 +3,11 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { generateotp, hashotp } = require('../utils/otp');
 const emailQueue = require('../queues/emailQueue');
+const { redisClient } = require('../config/redis');
 const crypto = require('crypto');
 const OTP_EXPIRY_MS = 10 * 60 * 1000;
+const PENDING_REG_TTL_SEC = 10 * 60;
+const pendingKey = (email) => `pending:register:${email}`;
 const hashtoken = (token) => {
     return crypto.createHash('sha256').update(token).digest('hex');
 }
@@ -81,22 +84,26 @@ const register = async (req, res) => {
         const hashpass = await bcrypt.hash(password, 12);
         const otp = generateotp();
 
-        const user = await User.create({
+        const pendingData = {
             name,
             email: normalizedEmail,
             password: hashpass,
             role: role || 'seeker',
-            isVerified: false,
             otp: hashotp(otp),
-            otpExpires: new Date(Date.now() + OTP_EXPIRY_MS),
-            otpPurpose: 'register'
-        });
+            otpExpires: Date.now() + OTP_EXPIRY_MS
+        };
+
+        await redisClient.set(
+            pendingKey(normalizedEmail),
+            JSON.stringify(pendingData),
+            { EX: PENDING_REG_TTL_SEC }
+        );
 
         await emailQueue.add('send-register-otp', {
-            to: user.email,
+            to: normalizedEmail,
             subject: 'Verify your Job Portal account',
             html: `
-        <h2>Welcome, ${user.name}!</h2>
+        <h2>Welcome, ${name}!</h2>
         <p>Your account verification OTP is:</p>
         <h1 style="letter-spacing: 4px;">${otp}</h1>
         <p>This OTP expires in 10 minutes. Do not share it with anyone.</p>
@@ -104,7 +111,7 @@ const register = async (req, res) => {
         });
 
         return res.status(201).json({
-            message: 'Registration successful. OTP sent to your email.'
+            message: 'OTP sent to your email. Please verify to complete registration.'
         });
     } catch (error) {
         return res.status(500).json({
@@ -124,48 +131,52 @@ const verifyregsiterotp = async (req, res) => {
             });
         }
 
-        const user = await User.findOne({ email: email.toLowerCase() })
-            .select('+otp +otpExpires +otpPurpose');
+        const normalizedEmail = email.toLowerCase();
+        const rawPending = await redisClient.get(pendingKey(normalizedEmail));
 
-        if (!user) {
+        if (!rawPending) {
             return res.status(400).json({
-                message: 'User not found'
+                message: 'No pending registration found or OTP expired. Please register again.'
             });
         }
 
-        if (user.isVerified) {
+        const pending = JSON.parse(rawPending);
+
+        if (pending.otpExpires < Date.now()) {
+            await redisClient.del(pendingKey(normalizedEmail));
             return res.status(400).json({
-                message: 'Email is already verified'
+                message: 'OTP expired. Please register again or request a new OTP.'
             });
         }
 
-        if (user.otpPurpose !== 'register' || !user.otp || !user.otpExpires) {
-            return res.status(400).json({
-                message: 'No active verification OTP found'
-            });
-        }
-
-        if (user.otpExpires < Date.now()) {
-            return res.status(400).json({
-                message: 'OTP expired. Please request a new OTP.'
-            });
-        }
-
-        if (hashotp(otp) !== user.otp) {
+        if (hashotp(otp) !== pending.otp) {
             return res.status(400).json({
                 message: 'Invalid OTP'
             });
         }
 
+        const existinguser = await User.findOne({ email: normalizedEmail });
+        if (existinguser) {
+            await redisClient.del(pendingKey(normalizedEmail));
+            return res.status(400).json({
+                message: 'User already exists'
+            });
+        }
+
+        const user = await User.create({
+            name: pending.name,
+            email: pending.email,
+            password: pending.password,
+            role: pending.role,
+            isVerified: true
+        });
+
         const accessToken = generateaccesstoken(user._id);
         const refreshToken = generateRefreshtoken(user._id);
 
-        user.isVerified = true;
-        user.otp = undefined;
-        user.otpExpires = undefined;
-        user.otpPurpose = undefined;
         user.refreshToken = hashtoken(refreshToken);
         await user.save();
+        await redisClient.del(pendingKey(normalizedEmail));
         setAuthCookies(res, accessToken, refreshToken);
 
         return res.status(200).json({
@@ -195,31 +206,31 @@ const resendOTP = async (req, res) => {
             });
         }
 
-        const user = await User.findOne({ email: email.toLowerCase() });
+        const normalizedEmail = email.toLowerCase();
+        const rawPending = await redisClient.get(pendingKey(normalizedEmail));
 
-        if (!user) {
+        if (!rawPending) {
             return res.status(400).json({
-                message: 'User not found'
+                message: 'No pending registration found or it expired. Please register again.'
             });
         }
 
-        if (user.isVerified) {
-            return res.status(400).json({
-                message: 'Email is already verified'
-            });
-        }
-
+        const pending = JSON.parse(rawPending);
         const otp = generateotp();
-        user.otp = hashotp(otp);
-        user.otpExpires = new Date(Date.now() + OTP_EXPIRY_MS);
-        user.otpPurpose = 'register';
-        await user.save();
+        pending.otp = hashotp(otp);
+        pending.otpExpires = Date.now() + OTP_EXPIRY_MS;
+
+        await redisClient.set(
+            pendingKey(normalizedEmail),
+            JSON.stringify(pending),
+            { EX: PENDING_REG_TTL_SEC }
+        );
 
         await emailQueue.add('send-register-otp', {
-            to: user.email,
+            to: pending.email,
             subject: 'Verify your Job Portal account',
             html: `
-        <h2>Welcome, ${user.name}!</h2>
+        <h2>Welcome, ${pending.name}!</h2>
         <p>Your account verification OTP is:</p>
         <h1 style="letter-spacing: 4px;">${otp}</h1>
         <p>This OTP expires in 10 minutes. Do not share it with anyone.</p>
